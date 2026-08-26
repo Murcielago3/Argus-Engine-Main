@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>ARGUS // THREAT OPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ── RESET & TOKENS ───────────────────────────────────────────────────────── */
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --c0:#04050A;--c1:#080B10;--c2:#0C1018;--c3:#111620;--c4:#181F2C;
+  --border:#1C2535;--bhi:#253040;
+  --amber:#E8A020;--amblo:rgba(232,160,32,.13);
+  --red:#E53E4A;  --redlo:rgba(229,62,74,.12);
+  --grn:#27C55A;  --grnlo:rgba(39,197,90,.10);
+  --blu:#3D8EF0;  --blulo:rgba(61,142,240,.12);
+  --cyn:#00C4E0;  --cynlo:rgba(0,196,224,.10);
+  --pur:#A259FF;  --purlo:rgba(162,89,255,.12);
+  --dim:#3D4E62;--mid:#6B7A8D;--txt:#BEC8D6;
+  --mono:'Share Tech Mono',monospace;
+  --sans:'Barlow Condensed',sans-serif;
+  --body:'Barlow',sans-serif;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--c0);color:var(--txt);font-family:var(--body);}
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-track{background:var(--c0);}
+::-webkit-scrollbar-thumb{background:var(--bhi);border-radius:2px;}
+
+/* ── LAYOUT ──────────────────────────────────────────────────────────────── */
+#shell{display:grid;grid-template-rows:48px 52px 1fr;height:100vh;}
+
+/* ── TOPBAR ──────────────────────────────────────────────────────────────── */
+#topbar{
+  background:var(--c1);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;gap:16px;
+}
+.logo{font-family:var(--sans);font-weight:900;font-size:1.15rem;letter-spacing:.22em;color:var(--amber);display:flex;align-items:center;gap:8px;}
+.logo svg{width:18px;height:18px;}
+.status-pill{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:.65rem;}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--grn);animation:pulse 1.6s ease-in-out infinite;}
+.pulse.off{background:var(--red);animation:none;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(39,197,90,.5)}50%{opacity:.6;box-shadow:0 0 0 4px rgba(39,197,90,0)}}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+#target-badge{font-family:var(--mono);font-size:.62rem;color:var(--cyn);background:var(--cynlo);border:1px solid rgba(0,196,224,.25);padding:3px 10px;}
+#conn-time{font-family:var(--mono);font-size:.6rem;color:var(--dim);}
+
+/* ── NAVBAR ──────────────────────────────────────────────────────────────── */
+#navbar{
+  background:var(--c1);border-bottom:1px solid var(--border);
+  display:flex;align-items:stretch;gap:0;
+}
+.nav-tab{
+  font-family:var(--sans);font-weight:700;font-size:.72rem;letter-spacing:.2em;
+  text-transform:uppercase;padding:0 24px;border:none;background:transparent;
+  color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;
+  transition:color .15s,border-color .15s;display:flex;align-items:center;gap:7px;
+}
+.nav-tab:hover{color:var(--txt);}
+.nav-tab.active{color:var(--amber);border-bottom-color:var(--amber);}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:16px;}
+.btn{font-family:var(--sans);font-weight:700;font-size:.65rem;letter-spacing:.12em;
+  text-transform:uppercase;padding:5px 14px;border:1px solid var(--bhi);background:var(--c3);
+  color:var(--txt);cursor:pointer;transition:all .15s;}
+.btn:hover{border-color:var(--amber);color:var(--amber);background:var(--amblo);}
+.btn.danger{border-color:var(--red);color:var(--red);background:var(--redlo);}
+.btn.danger:hover{background:rgba(229,62,74,.22);}
+.btn.cyan{border-color:var(--cyn);color:var(--cyn);background:var(--cynlo);}
+
+/* ── CONTENT AREA ────────────────────────────────────────────────────────── */
+#content{overflow:hidden;position:relative;}
+.tab-pane{display:none;height:100%;overflow:hidden;}
+.tab-pane.active{display:grid;}
+
+/* ── KPI STRIP ───────────────────────────────────────────────────────────── */
+.kpi-strip{display:grid;background:var(--border);gap:1px;border-bottom:1px solid var(--border);}
+.kpi{background:var(--c1);padding:10px 16px;display:flex;flex-direction:column;gap:2px;}
+.kpi-lbl{font-family:var(--mono);font-size:.55rem;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;}
+.kpi-val{font-family:var(--sans);font-weight:700;font-size:1.6rem;line-height:1;color:var(--txt);}
+.kpi-val.danger{color:var(--red);}
+.kpi-val.warn{color:var(--amber);}
+.kpi-val.safe{color:var(--grn);}
+.kpi-val.cyan{color:var(--cyn);}
+.kpi-val.pur{color:var(--pur);}
+.kpi-sub{font-family:var(--mono);font-size:.55rem;color:var(--dim);}
+
+/* ── PANELS ──────────────────────────────────────────────────────────────── */
+.panel{background:var(--c1);border:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.ph{display:flex;align-items:center;justify-content:space-between;
+  padding:7px 13px;background:var(--c2);border-bottom:1px solid var(--border);flex-shrink:0;}
+.ph-title{font-family:var(--sans);font-weight:700;font-size:.68rem;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;}
+.ph-meta{font-family:var(--mono);font-size:.58rem;color:var(--dim);}
+.pb{overflow-y:auto;flex:1;padding:8px;}
+.pb.np{padding:0;}
+
+/* ── MODE BADGE ──────────────────────────────────────────────────────────── */
+.mode{display:inline-flex;align-items:center;gap:5px;font-family:var(--sans);font-weight:700;
+  font-size:.82rem;letter-spacing:.12em;padding:3px 9px;}
+.mode.normal{color:var(--grn);background:var(--grnlo);border:1px solid var(--grn);}
+.mode.elevated{color:var(--amber);background:var(--amblo);border:1px solid var(--amber);}
+.mode.deception{color:var(--red);background:var(--redlo);border:1px solid var(--red);}
+.mode.critical{color:var(--red);background:var(--redlo);border:1px solid var(--red);animation:blink .8s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── AGENT ROWS ──────────────────────────────────────────────────────────── */
+.ag{display:grid;grid-template-columns:82px 1fr auto;gap:6px;align-items:baseline;
+  padding:6px 10px;border-left:3px solid;margin-bottom:2px;font-family:var(--mono);font-size:.68rem;line-height:1.5;}
+.ag.detection{border-color:var(--blu);background:var(--blulo);}
+.ag.strategy{border-color:var(--amber);background:var(--amblo);}
+.ag.deception{border-color:var(--red);background:var(--redlo);}
+.ag.analyst{border-color:var(--grn);background:var(--grnlo);}
+.ag-name{font-weight:bold;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;}
+.ag-name.detection{color:var(--blu);}
+.ag-name.strategy{color:var(--amber);}
+.ag-name.deception{color:var(--red);}
+.ag-name.analyst{color:var(--grn);}
+.ag-ts{color:var(--dim);font-size:.58rem;white-space:nowrap;}
+.dec{font-family:var(--mono);font-size:.55rem;padding:1px 5px;margin-left:5px;}
+.dec.BLOCK,.dec.TARPIT{background:var(--redlo);color:var(--red);border:1px solid var(--red);}
+.dec.ESCALATE,.dec.DECEIVE{background:var(--amblo);color:var(--amber);border:1px solid var(--amber);}
+.dec.MONITOR,.dec.WATCH,.dec.STAND_DOWN{background:var(--c3);color:var(--dim);border:1px solid var(--border);}
+
+/* ── EVENT ROWS ──────────────────────────────────────────────────────────── */
+.ev-hdr,.ev-row{display:grid;grid-template-columns:62px 70px 110px 1fr auto;gap:8px;
+  align-items:center;padding:5px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:.66rem;}
+.ev-hdr{font-size:.56rem;letter-spacing:.1em;color:var(--dim);background:var(--c2);}
+.ev-row:hover{background:var(--c3);}
+.ev-row.flagged{border-left:2px solid var(--amber);}
+.ev-row.acked{opacity:.35;}
+.sev-critical{color:var(--red);font-weight:bold;}
+.sev-high{color:var(--amber);font-weight:bold;}
+.sev-medium{color:#C9A020;}
+.sev-low{color:var(--dim);}
+.ev-acts{display:flex;gap:4px;}
+.mini-btn{font-family:var(--sans);font-weight:700;font-size:.55rem;letter-spacing:.08em;
+  padding:2px 7px;border:1px solid var(--bhi);background:var(--c3);color:var(--mid);
+  cursor:pointer;text-transform:uppercase;transition:all .1s;white-space:nowrap;}
+.mini-btn:hover{border-color:var(--amber);color:var(--amber);}
+.mini-btn.red:hover{border-color:var(--red);color:var(--red);background:var(--redlo);}
+
+/* ── TARPIT ROWS ─────────────────────────────────────────────────────────── */
+.tp-hdr,.tp-row{display:grid;grid-template-columns:20px 120px 100px 60px 65px 70px 1fr;gap:8px;
+  align-items:center;padding:5px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:.66rem;}
+.tp-hdr{font-size:.56rem;letter-spacing:.1em;color:var(--dim);background:var(--c2);}
+.tp-row:hover{background:var(--c3);}
+.tp-row.blocked{opacity:.4;}
+.dot-indicator{width:6px;height:6px;border-radius:50%;display:inline-block;}
+.dot-indicator.on{background:var(--grn);}
+.dot-indicator.blocked{background:var(--red);}
+.dot-indicator.flagged{background:var(--amber);}
+
+/* ── NARRATIVE ───────────────────────────────────────────────────────────── */
+#narrative{font-family:var(--body);font-size:.78rem;line-height:1.75;color:var(--txt);
+  padding:12px 14px;border-left:3px solid var(--amber);background:var(--c2);margin:8px;}
+
+/* ── GAUGE CANVAS ────────────────────────────────────────────────────────── */
+#gauge-wrap{padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;}
+#gauge-score{font-family:var(--sans);font-weight:900;font-size:2.8rem;line-height:1;}
+#gauge-sub{font-family:var(--mono);font-size:.6rem;color:var(--dim);}
+
+/* ── SPARKLINE ───────────────────────────────────────────────────────────── */
+#spark-wrap{padding:0 8px 8px;}
+
+/* ── ACTION LOG ──────────────────────────────────────────────────────────── */
+.act-hdr,.act-row{display:grid;grid-template-columns:60px 76px 110px 1fr;gap:6px;
+  padding:4px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:.64rem;}
+.act-hdr{font-size:.55rem;letter-spacing:.1em;color:var(--dim);background:var(--c2);}
+.act-row:hover{background:var(--c3);}
+.tool-lbl{font-family:var(--sans);font-weight:700;font-size:.57rem;letter-spacing:.08em;
+  text-transform:uppercase;padding:1px 5px;}
+.tool-lbl.block_ip,.tool-lbl.escalate_tarpit{color:var(--red);background:var(--redlo);border:1px solid var(--red);}
+.tool-lbl.set_mode,.tool-lbl.adjust_threshold{color:var(--amber);background:var(--amblo);border:1px solid var(--amber);}
+.tool-lbl.log_ioc,.tool-lbl.request_intel{color:var(--cyn);background:var(--cynlo);border:1px solid var(--cyn);}
+.tool-lbl.send_alert{color:var(--pur);background:var(--purlo);border:1px solid var(--pur);}
+.tool-lbl.flag_event,.tool-lbl.unblock_ip{color:var(--dim);background:var(--c3);border:1px solid var(--border);}
+
+/* ── IOC ROWS ────────────────────────────────────────────────────────────── */
+.ioc-hdr,.ioc-row{display:grid;grid-template-columns:60px 56px 1fr 58px;gap:6px;
+  padding:4px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:.64rem;}
+.ioc-hdr{font-size:.55rem;letter-spacing:.1em;color:var(--dim);background:var(--c2);}
+.ioc-row:hover{background:var(--c3);}
+.ioc-ip{color:var(--amber);} .ioc-ua{color:var(--blu);}
+.ioc-payload{color:var(--red);} .ioc-path{color:var(--cyn);}
+
+/* ── ALERT ROWS ──────────────────────────────────────────────────────────── */
+.alert-row{display:flex;align-items:flex-start;gap:10px;padding:7px 12px;
+  border-left:3px solid;margin-bottom:2px;font-family:var(--body);font-size:.72rem;line-height:1.5;}
+.alert-row.critical{border-color:var(--red);background:var(--redlo);}
+.alert-row.warning{border-color:var(--amber);background:var(--amblo);}
+.alert-row.info{border-color:var(--blu);background:var(--blulo);}
+.alert-ts{font-family:var(--mono);font-size:.58rem;color:var(--dim);white-space:nowrap;padding-top:2px;}
+
+/* ── AGENT CARDS ─────────────────────────────────────────────────────────── */
+.agent-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);}
+.agent-card{background:var(--c1);padding:14px;border-top:3px solid;}
+.agent-card.detection{border-color:var(--blu);}
+.agent-card.strategy{border-color:var(--amber);}
+.agent-card.deception{border-color:var(--red);}
+.agent-card.analyst{border-color:var(--grn);}
+.ac-name{font-family:var(--sans);font-weight:900;font-size:1rem;letter-spacing:.15em;margin-bottom:3px;}
+.ac-name.detection{color:var(--blu);}
+.ac-name.strategy{color:var(--amber);}
+.ac-name.deception{color:var(--red);}
+.ac-name.analyst{color:var(--grn);}
+.ac-desc{font-family:var(--body);font-size:.68rem;color:var(--dim);margin-bottom:10px;line-height:1.4;}
+.ac-count{font-family:var(--mono);font-size:.6rem;color:var(--dim);margin-bottom:6px;}
+.ac-last{font-family:var(--body);font-size:.68rem;color:var(--txt);
+  border-left:2px solid;padding-left:7px;line-height:1.5;}
+.ac-last.detection{border-color:var(--blu);}
+.ac-last.strategy{border-color:var(--amber);}
+.ac-last.deception{border-color:var(--red);}
+.ac-last.analyst{border-color:var(--grn);}
+
+/* ── THRESHOLD CONTROLS ──────────────────────────────────────────────────── */
+.thr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);}
+.thr-cell{background:var(--c2);padding:14px 16px;}
+.thr-name{font-family:var(--sans);font-weight:700;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px;}
+.thr-name.elevated{color:var(--amber);}
+.thr-name.deception{color:var(--red);}
+.thr-name.critical{color:var(--red);}
+.thr-val{font-family:var(--sans);font-weight:900;font-size:2rem;line-height:1;margin-bottom:10px;}
+.thr-val.elevated{color:var(--amber);}
+.thr-val.deception{color:var(--red);}
+.thr-val.critical{color:var(--red);}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--bhi);outline:none;margin-bottom:8px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--amber);cursor:pointer;}
+
+/* ── ENDPOINT CARDS ──────────────────────────────────────────────────────── */
+.ep-section-hdr{font-family:var(--sans);font-weight:700;font-size:.72rem;letter-spacing:.2em;
+  text-transform:uppercase;padding:10px 0 6px;display:flex;align-items:center;gap:10px;color:var(--dim);}
+.ep-section-hdr.target{color:var(--cyn);}
+.ep-section-hdr::after{content:'';flex:1;height:1px;background:var(--border);}
+.ep{position:relative;padding:9px 11px 9px 14px;margin-bottom:4px;border:1px solid var(--border);}
+.ep::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--border);}
+.ep.discovered{border-color:var(--cyn);}
+.ep.discovered::before{background:var(--cyn);}
+.ep.probed::before{background:var(--amber);}
+.ep.probed{border-color:var(--amber);}
+.ep.under_attack{border-color:var(--red);box-shadow:0 0 10px rgba(229,62,74,.18);}
+.ep.under_attack::before{background:var(--red);}
+.ep-path{font-family:var(--mono);font-size:.7rem;color:var(--txt);word-break:break-all;}
+.ep-method{font-family:var(--sans);font-weight:700;font-size:.57rem;letter-spacing:.1em;
+  padding:1px 5px;margin-right:6px;background:var(--c3);}
+.ep-method.GET{color:var(--grn);}
+.ep-method.POST{color:var(--amber);}
+.ep-method.PUT{color:var(--blu);}
+.ep-method.DELETE{color:var(--red);}
+.ep-meta{font-family:var(--mono);font-size:.6rem;color:var(--dim);margin-top:3px;}
+.ep-src{font-family:var(--mono);font-size:.57rem;color:var(--cyn);background:var(--cynlo);padding:1px 5px;margin-left:4px;}
+.ep-sdot{position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;}
+.ep-sdot.clean,.ep-sdot.discovered{background:var(--grn);}
+.ep-sdot.active{background:var(--cyn);animation:blink 2s infinite;}
+.ep-sdot.probed{background:var(--amber);animation:blink 1.5s infinite;}
+.ep-sdot.under_attack{background:var(--red);animation:blink .6s infinite;}
+
+/* ── INTEL CARDS ─────────────────────────────────────────────────────────── */
+.ip-card{background:var(--c2);border:1px solid var(--border);padding:12px;margin-bottom:8px;}
+.ip-card.blocked{border-color:var(--red);opacity:.6;}
+.ip-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.ip-addr{font-family:var(--mono);font-size:.85rem;color:var(--amber);}
+.ip-risk{font-family:var(--sans);font-weight:700;font-size:.6rem;letter-spacing:.1em;
+  padding:2px 6px;background:var(--c3);color:var(--dim);text-transform:uppercase;}
+.ip-meta-row{font-family:var(--mono);font-size:.6rem;color:var(--dim);display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px;}
+.ip-tags{margin-bottom:5px;}
+.ip-tag{display:inline-block;font-family:var(--mono);font-size:.58rem;padding:1px 5px;margin:1px;
+  background:var(--redlo);color:var(--red);border:1px solid var(--red);}
+.ip-profile{font-family:var(--body);font-size:.7rem;color:var(--txt);
+  border-left:2px solid var(--amber);padding-left:8px;margin-top:6px;line-height:1.5;}
+.ip-actions{margin-top:8px;display:flex;gap:6px;}
+
+/* ── SCAN BANNER ─────────────────────────────────────────────────────────── */
+#scan-banner{display:none;background:var(--cynlo);border:1px solid rgba(0,196,224,.3);
+  padding:8px 14px;margin-bottom:10px;font-family:var(--mono);font-size:.66rem;}
+.scan-bar{background:var(--border);height:2px;margin-top:6px;overflow:hidden;}
+.scan-fill{height:100%;background:linear-gradient(90deg,var(--cyn),var(--blu));
+  animation:scan-anim 1.4s ease-in-out infinite;}
+@keyframes scan-anim{0%{width:0%}50%{width:100%}100%{width:0%;margin-left:100%}}
+
+/* ── OPS TAB LAYOUT ──────────────────────────────────────────────────────── */
+#tab-ops{grid-template-rows:auto 1fr auto;overflow:hidden;}
+.ops-kpi{grid-template-columns:repeat(6,1fr);}
+.ops-main{display:grid;grid-template-columns:340px 1fr;gap:1px;background:var(--border);overflow:hidden;}
+.ops-left{display:grid;grid-template-rows:auto auto 1fr;overflow:hidden;}
+.ops-right{display:grid;grid-template-rows:1fr 1fr;overflow:hidden;}
+.ops-bottom{border-top:1px solid var(--border);overflow:hidden;max-height:230px;}
+
+/* ── AGENTS TAB LAYOUT ───────────────────────────────────────────────────── */
+#tab-agents{grid-template-rows:auto 1fr auto;overflow:hidden;}
+.agents-main{display:grid;grid-template-columns:1fr 380px;gap:1px;background:var(--border);overflow:hidden;}
+
+/* ── INTEL TAB ───────────────────────────────────────────────────────────── */
+#tab-intel{grid-template-rows:1fr;overflow:hidden;}
+.intel-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);overflow-y:auto;padding:12px;gap:12px;background:var(--c0);}
+
+/* ── ENDPOINTS TAB ───────────────────────────────────────────────────────── */
+#tab-endpoints{grid-template-rows:auto auto 1fr;overflow:hidden;}
+.ep-kpi{grid-template-columns:repeat(4,1fr);}
+.ep-cols{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);overflow:hidden;}
+.ep-col{overflow-y:auto;padding:10px;}
+
+/* ── CONNECT OVERLAY ─────────────────────────────────────────────────────── */
+#connect{position:fixed;inset:0;background:var(--c0);z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
+.connect-logo{font-family:var(--mono);font-size:3rem;letter-spacing:.3em;color:var(--amber);}
+.connect-sub{font-family:var(--sans);font-size:.82rem;letter-spacing:.4em;color:var(--dim);text-transform:uppercase;}
+.connect-form{background:var(--c2);border:1px solid var(--border);padding:24px;width:480px;display:flex;flex-direction:column;gap:12px;}
+.connect-label{font-family:var(--mono);font-size:.62rem;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;}
+.connect-input{background:var(--c3);border:1px solid var(--bhi);color:var(--txt);
+  font-family:var(--mono);font-size:.78rem;padding:8px 10px;width:100%;outline:none;}
+.connect-input:focus{border-color:var(--amber);}
+.connect-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;}
+.connect-err{font-family:var(--mono);font-size:.65rem;color:var(--red);display:none;}
+
+/* ── MISC ────────────────────────────────────────────────────────────────── */
+.scrollable{overflow-y:auto;}
+.empty-state{font-family:var(--mono);font-size:.68rem;color:var(--dim);text-align:center;padding:24px;}
+#footer{font-family:var(--mono);font-size:.57rem;color:var(--dim);
+  padding:4px 14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:16px;
+  background:var(--c1);flex-shrink:0;}
+.footer-pulse{width:5px;height:5px;border-radius:50%;background:var(--grn);animation:pulse 1.6s infinite;}
+/* ── RL CARDS ────────────────────────────────────────────────────────────── */
+.rl-card{background:var(--c2);padding:8px 12px;min-height:60px;}
+.rl-card-hdr{font-family:var(--sans);font-weight:700;font-size:.6rem;letter-spacing:.18em;color:var(--dim);margin-bottom:4px;}
+.rl-q{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px;}
+.rl-q-item{font-family:var(--mono);font-size:.56rem;padding:1px 6px;border-radius:2px;}
+.rl-q-pos{background:rgba(39,197,90,.12);color:#27C55A;}
+.rl-q-neg{background:rgba(229,62,74,.12);color:#E53E4A;}
+.rl-q-neu{background:rgba(61,142,240,.10);color:#3D8EF0;}
+#rotation-banner{
+  display:none;background:rgba(162,89,255,.12);border-bottom:1px solid rgba(162,89,255,.4);
+  padding:5px 20px;font-family:var(--mono);font-size:.65rem;color:#A259FF;
+  letter-spacing:.1em;text-align:center;animation:rot-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes rot-pulse{from{opacity:.7}to{opacity:1}}
+#rotation-banner.active{display:block;}
+/* ── API TESTER ──────────────────────────────────────────────────────────── */
+.preset-group-hdr{font-family:var(--sans);font-weight:700;font-size:.62rem;letter-spacing:.2em;color:#3D4E62;padding:8px 6px 3px;text-transform:uppercase;}
+.preset-btn{display:flex;align-items:center;gap:7px;padding:5px 8px;cursor:pointer;border:1px solid transparent;background:none;text-align:left;width:100%;transition:background .12s;}
+.preset-btn:hover{background:var(--c3);border-color:var(--border);}
+.preset-method{font-family:var(--mono);font-size:.58rem;padding:2px 6px;border-radius:2px;min-width:38px;text-align:center;font-weight:700;}
+.preset-method.GET{background:rgba(39,197,90,.15);color:#27C55A;}
+.preset-method.POST{background:rgba(232,160,32,.15);color:#E8A020;}
+.preset-method.DELETE{background:rgba(229,62,74,.15);color:#E53E4A;}
+.preset-label{font-family:var(--mono);font-size:.65rem;color:var(--txt);}
+.preset-desc{font-family:var(--body);font-size:.6rem;color:#3D4E62;display:block;margin-top:1px;}
+#at-response .at-key{color:#3D8EF0;}
+#at-response .at-str{color:#27C55A;}
+#at-response .at-num{color:#E8A020;}
+#at-response .at-bool{color:#A259FF;}
+#at-response .at-null{color:#E53E4A;}
+</style>
+</head>
+<body>
+
+<!-- ══ CONNECT OVERLAY ═══════════════════════════════════════════════════════ -->
+<div id="connect">
+  <div class="connect-logo">⬡ ARGUS</div>
+  <div class="connect-sub">Agentic Threat Operations Center</div>
+  <div class="connect-form">
+    <div>
+      <div class="connect-label">Argus API URL</div>
+      <input class="connect-input" id="ci-api" value="http://localhost:8000" placeholder="http://localhost:8000">
+    </div>
+    <div>
+      <div class="connect-label">Target Website (optional — scanned for endpoints)</div>
+      <input class="connect-input" id="ci-target" placeholder="https://your-site.netlify.app">
+    </div>
+    <div class="connect-err" id="conn-err">Cannot reach that URL</div>
+    <div class="connect-btns">
+      <button class="btn cyan" onclick="doConnect()">⬡ CONNECT</button>
+      <button class="btn" onclick="doConnect(true)">LOCALHOST QUICK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN SHELL ════════════════════════════════════════════════════════════ -->
+<div id="shell" style="display:none">
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/></svg>
+      ARGUS
+    </div>
+    <div class="status-pill">
+      <span class="pulse" id="conn-dot"></span>
+      <span id="conn-label" style="color:#3D4E62">—</span>
+    </div>
+    <div class="topbar-right">
+      <span id="target-badge" style="display:none"></span>
+      <span id="conn-time">00:00</span>
+    </div>
+  </div>
+
+  <!-- NAVBAR -->
+  <div id="navbar">
+    <button class="nav-tab active" data-tab="ops" onclick="switchTab('ops')">⬡ OPS</button>
+    <button class="nav-tab" data-tab="agents" onclick="switchTab('agents')">🏛 AGENTS</button>
+    <button class="nav-tab" data-tab="intel" onclick="switchTab('intel')">🔍 INTEL</button>
+    <button class="nav-tab" data-tab="endpoints" onclick="switchTab('endpoints')">🔵 ENDPOINTS</button>
+    <button class="nav-tab" data-tab="apitester" onclick="switchTab('apitester')">⚡ API TESTER</button>
+    <div class="nav-right">
+      <button class="btn" onclick="doReset()">↺ RESET</button>
+      <button class="btn danger" onclick="doDisconnect()">⌀ DISCONNECT</button>
+    </div>
+  </div>
+
+  <!-- ROTATION MODE BANNER -->
+  <div id="rotation-banner">
+    ⚡ ROTATION DETECTION ACTIVE — <span id="rot-countdown">45</span>s remaining · Any new IP sending rapid requests will be auto-blocked instantly
+  </div>
+
+  <!-- CONTENT -->
+  <div id="content">
+
+    <!-- ══ OPS TAB ══════════════════════════════════════════════════════ -->
+    <div class="tab-pane active" id="tab-ops">
+      <div class="kpi-strip ops-kpi" id="ops-kpi">
+        <div class="kpi"><div class="kpi-lbl">Threat Score</div><div class="kpi-val safe" id="k-score">0<span style="font-size:.9rem;color:#3D4E62">/100</span></div><div class="kpi-sub">global</div></div>
+        <div class="kpi"><div class="kpi-lbl">Defence Mode</div><div id="k-mode" style="margin-top:4px"><span class="mode normal">🟢 NORMAL</span></div></div>
+        <div class="kpi"><div class="kpi-lbl">Requests</div><div class="kpi-val" id="k-reqs">0</div><div class="kpi-sub">intercepted</div></div>
+        <div class="kpi"><div class="kpi-lbl">Time Wasted</div><div class="kpi-val safe" id="k-time">0s</div><div class="kpi-sub">attacker resources</div></div>
+        <div class="kpi"><div class="kpi-lbl">Agent Actions</div><div class="kpi-val pur" id="k-actions">0</div><div class="kpi-sub" id="k-ioc-alert">0 IOCs · 0 alerts</div></div>
+        <div class="kpi"><div class="kpi-lbl">Blocked IPs</div><div class="kpi-val safe" id="k-blocked">0</div><div class="kpi-sub" id="k-sessions">0 tarpit</div></div>
+      </div>
+      <div class="ops-main">
+        <div class="ops-left">
+          <!-- Gauge -->
+          <div id="gauge-wrap">
+            <canvas id="gauge-canvas" width="280" height="160"></canvas>
+            <div id="gauge-score" style="color:#27C55A">0</div>
+            <div id="gauge-sub">THREAT SCORE</div>
+          </div>
+          <!-- Sparkline -->
+          <div id="spark-wrap"><canvas id="spark-canvas" height="70"></canvas></div>
+          <!-- Narrative -->
+          <div style="overflow-y:auto;flex:1;">
+            <div class="ph"><span class="ph-title">🔮 ORACLE Report</span></div>
+            <div id="narrative">SYSTEM NOMINAL — AGENTS STANDING BY</div>
+          </div>
+        </div>
+        <div class="ops-right">
+          <!-- Agent feed -->
+          <div class="panel" style="overflow:hidden;">
+            <div class="ph"><span class="ph-title">🏛 Security Council</span><span class="ph-meta" id="msg-count">0 msgs</span></div>
+            <div class="pb np scrollable" id="agent-feed" style="padding:6px 4px;overflow-y:auto;flex:1;"></div>
+          </div>
+          <!-- Events -->
+          <div class="panel" style="overflow:hidden;">
+            <div class="ph"><span class="ph-title">📋 Security Events</span></div>
+            <div class="ev-hdr"><span>TIME</span><span>SEV</span><span>TYPE</span><span>DESCRIPTION</span><span>ACTIONS</span></div>
+            <div class="pb np scrollable" id="event-list" style="overflow-y:auto;flex:1;"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Tarpit sessions -->
+      <div class="ops-bottom">
+        <div class="ph"><span class="ph-title">🕳 Tarpit Sessions</span><span class="ph-meta" id="tp-count">0 sessions</span></div>
+        <div class="tp-hdr"><span></span><span>IP</span><span>ATTACKER</span><span>REQS</span><span>FAKE MB</span><span>TIME</span><span>ACTIONS</span></div>
+        <div id="tarpit-list" style="overflow-y:auto;max-height:140px;"></div>
+      </div>
+    </div>
+
+    <!-- ══ AGENTS TAB ════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="tab-agents">
+      <div class="agent-cards" id="agent-cards"></div>
+      <!-- RL Stats bar -->
+      <div id="rl-bar" style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border-top:1px solid var(--border);">
+        <div id="rl-sentinel" class="rl-card"></div>
+        <div id="rl-archon"   class="rl-card"></div>
+        <div id="rl-mirage"   class="rl-card"></div>
+        <div id="rl-oracle"   class="rl-card"></div>
+      </div>
+      <div class="agents-main">
+        <div style="display:grid;grid-template-rows:1fr 1fr;overflow:hidden;gap:1px;background:var(--border);">
+          <!-- Action log -->
+          <div class="panel">
+            <div class="ph"><span class="ph-title">⚙ Agent Action Log</span><span class="ph-meta" id="act-count">0 actions</span></div>
+            <div class="act-hdr"><span>TIME</span><span>AGENT</span><span>TOOL</span><span>RESULT / ARGS</span></div>
+            <div class="pb np scrollable" id="action-log"></div>
+          </div>
+          <!-- IOC list -->
+          <div class="panel">
+            <div class="ph"><span class="ph-title">🎯 IOC List</span><span class="ph-meta" id="ioc-count">0 indicators</span></div>
+            <div class="ioc-hdr"><span>TIME</span><span>TYPE</span><span>INDICATOR</span><span>SOURCE</span></div>
+            <div class="pb np scrollable" id="ioc-list"></div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-rows:auto 1fr;overflow:hidden;gap:1px;background:var(--border);">
+          <!-- Thresholds -->
+          <div>
+            <div class="ph"><span class="ph-title">⚖ Dynamic Thresholds</span></div>
+            <div class="thr-grid" id="thr-grid"></div>
+          </div>
+          <!-- Alerts -->
+          <div class="panel">
+            <div class="ph"><span class="ph-title">🚨 Agent Alerts</span><span class="ph-meta" id="alert-count">0</span></div>
+            <div class="pb scrollable" id="alert-list" style="padding:6px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ INTEL TAB ═════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="tab-intel">
+      <div class="intel-grid" id="intel-grid"></div>
+    </div>
+
+    <!-- ══ ENDPOINTS TAB ═════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="tab-endpoints">
+      <div id="scan-banner">
+        <span id="scan-phase" style="color:#00C4E0"></span>
+        <div class="scan-bar"><div class="scan-fill"></div></div>
+      </div>
+      <div class="kpi-strip ep-kpi" id="ep-kpi">
+        <div class="kpi"><div class="kpi-lbl">Your Endpoints</div><div class="kpi-val cyan" id="epk-disc">0</div><div class="kpi-sub">discovered</div></div>
+        <div class="kpi"><div class="kpi-lbl">Under Attack</div><div class="kpi-val safe" id="epk-atk">0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Probed</div><div class="kpi-val safe" id="epk-prb">0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Bait Traps Hit</div><div class="kpi-val safe" id="epk-bait">0</div></div>
+      </div>
+      <div class="ep-cols">
+        <div class="ep-col" id="ep-discovered-col">
+          <div class="ep-section-hdr target">🔵 Your Site's Endpoints</div>
+          <div id="ep-disc-list"><div class="empty-state">No target scan yet</div></div>
+        </div>
+        <div class="ep-col" id="ep-bait-col">
+          <div class="ep-section-hdr">⬡ Argus Bait Traps</div>
+          <div id="ep-bait-list"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- ══ API TESTER TAB ══════════════════════════════════════════════════════ -->
+  <div class="tab-pane" id="tab-apitester" style="display:none;grid-template-columns:320px 1fr;height:100%;overflow:hidden;background:var(--c0);">
+
+    <!-- LEFT: Presets sidebar -->
+    <div style="background:var(--c1);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;">
+      <div class="ph" style="border-bottom:1px solid var(--border);">
+        <span class="ph-title">⚡ QUICK PRESETS</span>
+        <span class="ph-meta">click to load</span>
+      </div>
+      <div id="preset-list" style="padding:8px;display:flex;flex-direction:column;gap:2px;"></div>
+    </div>
+
+    <!-- RIGHT: Request + Response -->
+    <div style="display:grid;grid-template-rows:auto 1fr;overflow:hidden;">
+
+      <!-- Request builder -->
+      <div style="background:var(--c2);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+
+        <!-- Method + URL row -->
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="at-method" style="background:var(--c3);color:var(--amber);border:1px solid var(--border);font-family:var(--mono);font-size:.72rem;padding:6px 10px;letter-spacing:.1em;cursor:pointer;min-width:100px;">
+            <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+          </select>
+          <input id="at-url" placeholder="/api/auth/login  — or full URL"
+            style="flex:1;background:var(--c3);color:var(--txt);border:1px solid var(--border);font-family:var(--mono);font-size:.72rem;padding:6px 12px;outline:none;">
+          <button onclick="atSend()" id="at-send-btn"
+            style="background:var(--amber);color:#000;border:none;font-family:var(--sans);font-weight:700;font-size:.8rem;letter-spacing:.15em;padding:6px 20px;cursor:pointer;white-space:nowrap;">
+            ▶ SEND
+          </button>
+        </div>
+
+        <!-- Custom IP + UA row -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            <label style="font-family:var(--mono);font-size:.58rem;color:#3D4E62;letter-spacing:.1em;">SPOOF IP (X-Simulated-IP)</label>
+            <input id="at-ip" placeholder="e.g. 185.220.101.47  (leave blank = real)"
+              style="background:var(--c3);color:var(--txt);border:1px solid var(--border);font-family:var(--mono);font-size:.68rem;padding:5px 10px;outline:none;">
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            <label style="font-family:var(--mono);font-size:.58rem;color:#3D4E62;letter-spacing:.1em;">USER-AGENT</label>
+            <input id="at-ua" placeholder="e.g. sqlmap/1.7  (leave blank = browser)"
+              style="background:var(--c3);color:var(--txt);border:1px solid var(--border);font-family:var(--mono);font-size:.68rem;padding:5px 10px;outline:none;">
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label style="font-family:var(--mono);font-size:.58rem;color:#3D4E62;letter-spacing:.1em;">REQUEST BODY (JSON)</label>
+            <button onclick="atFormatBody()" style="background:none;border:1px solid var(--border);color:#3D4E62;font-family:var(--mono);font-size:.58rem;padding:2px 8px;cursor:pointer;">{ } FORMAT</button>
+          </div>
+          <textarea id="at-body" rows="3" placeholder='{"username":"admin","password":"test"}'
+            style="background:var(--c3);color:var(--txt);border:1px solid var(--border);font-family:var(--mono);font-size:.68rem;padding:8px 10px;outline:none;resize:vertical;min-height:60px;"></textarea>
+        </div>
+
+      </div>
+
+      <!-- Response panel -->
+      <div style="display:grid;grid-template-rows:38px 1fr;overflow:hidden;">
+        <div style="display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--c1);border-bottom:1px solid var(--border);">
+          <span style="font-family:var(--mono);font-size:.62rem;color:#3D4E62;letter-spacing:.12em;">RESPONSE</span>
+          <span id="at-status-badge" style="font-family:var(--mono);font-size:.7rem;padding:2px 10px;border-radius:2px;display:none;"></span>
+          <span id="at-timing" style="font-family:var(--mono);font-size:.6rem;color:#3D4E62;"></span>
+          <div style="margin-left:auto;display:flex;gap:6px;">
+            <button onclick="atCopyResponse()" style="background:none;border:1px solid var(--border);color:#3D4E62;font-family:var(--mono);font-size:.58rem;padding:2px 8px;cursor:pointer;">⎘ COPY</button>
+            <button onclick="atClearResponse()" style="background:none;border:1px solid var(--border);color:#3D4E62;font-family:var(--mono);font-size:.58rem;padding:2px 8px;cursor:pointer;">✕ CLEAR</button>
+          </div>
+        </div>
+        <div id="at-response" style="overflow-y:auto;padding:14px 16px;font-family:var(--mono);font-size:.7rem;color:var(--txt);line-height:1.7;white-space:pre-wrap;word-break:break-all;background:var(--c0);">
+          <span style="color:#3D4E62">// Hit SEND to fire a request. Responses appear here.</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div id="footer">
+    <span class="footer-pulse"></span>
+    <span>ARGUS v3</span>
+    <span>SENTINEL · ARCHON · MIRAGE · ORACLE</span>
+    <span id="footer-time">--:--:--</span>
+    <span id="footer-events" style="margin-left:auto;color:#3D4E62"></span>
+  </div>
+
+</div><!-- /shell -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+// STATE & CONFIG
+// ═══════════════════════════════════════════════════════════════════════════════
+let API = 'http://localhost:8000';
+let TARGET_URL = '';
+let es = null;
+let connStart = null;
+let connTimer = null;
+let lastData = null;
+const scoreHistory = new Array(80).fill(0);
+
+const AGENT_NAMES = {detection:'SENTINEL',strategy:'ARCHON',deception:'MIRAGE',analyst:'ORACLE'};
+const AGENT_COLORS = {detection:'#3D8EF0',strategy:'#E8A020',deception:'#E53E4A',analyst:'#27C55A'};
+const SOURCE_LABELS = {openapi:'OpenAPI',html_crawl:'HTML Link',html_form:'HTML Form',js_mine:'JS Source',robots_txt:'robots.txt',probe:'Path Probe'};
+const MODE_ICONS = {normal:'🟢',elevated:'🟡',deception:'🔴',critical:'🚨'};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CONNECT / DISCONNECT
+// ═══════════════════════════════════════════════════════════════════════════════
+async function doConnect(quick=false){
+  if(quick){ API='http://localhost:8000'; TARGET_URL=''; }
+  else {
+    API = document.getElementById('ci-api').value.trim().replace(/\/$/,'');
+    TARGET_URL = document.getElementById('ci-target').value.trim().replace(/\/$/,'');
+  }
+  try{
+    const r = await fetch(`${API}/`);
+    if(!r.ok && r.status >= 500) throw new Error();
+  } catch(e){
+    document.getElementById('conn-err').style.display='block';
+    return;
+  }
+  document.getElementById('connect').style.display='none';
+  document.getElementById('shell').style.display='grid';
+  document.getElementById('conn-label').textContent = API;
+  document.getElementById('conn-label').style.color = '#BEC8D6';
+  if(TARGET_URL){
+    const tb = document.getElementById('target-badge');
+    tb.textContent = `TARGET: ${TARGET_URL}`;
+    tb.style.display='inline';
+    // trigger scan
+    fetch(`${API}/admin/scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target_url:TARGET_URL})});
+  }
+  connStart = Date.now();
+  connTimer = setInterval(()=>{
+    const s = Math.floor((Date.now()-connStart)/1000);
+    const m = String(Math.floor(s/60)).padStart(2,'0');
+    const sec = String(s%60).padStart(2,'0');
+    document.getElementById('conn-time').textContent = `${m}:${sec}`;
+  },1000);
+  startSSE();
+}
+
+function doDisconnect(){
+  if(es){ es.close(); es=null; }
+  if(connTimer){ clearInterval(connTimer); connTimer=null; }
+  document.getElementById('connect').style.display='flex';
+  document.getElementById('shell').style.display='none';
+  document.getElementById('conn-dot').className='pulse off';
+}
+
+async function doReset(){
+  await fetch(`${API}/monitor/reset`,{method:'POST'});
+  scoreHistory.fill(0);
+  updateSpark();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SSE
+// ═══════════════════════════════════════════════════════════════════════════════
+function startSSE(){
+  if(es) es.close();
+  es = new EventSource(`${API}/stream`);
+  es.onopen = ()=>{ document.getElementById('conn-dot').className='pulse'; };
+  es.onerror = ()=>{ document.getElementById('conn-dot').className='pulse off'; };
+  es.onmessage = e=>{
+    try{ lastData = JSON.parse(e.data); render(lastData); }
+    catch(_){}
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════════════════════════════════════════════
+function switchTab(name){
+  document.querySelectorAll('.tab-pane').forEach(p=>{
+    p.classList.remove('active');
+    p.style.display='none';
+  });
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  const pane = document.getElementById(`tab-${name}`);
+  pane.style.display = name==='apitester' ? 'grid' : '';
+  pane.classList.add('active');
+  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+  if(name==='apitester') atBuildPresets();
+  else if(lastData) render(lastData);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════════════════════
+function render(d){
+  const {state,events,sessions,messages,intel,bait_eps,discovered,scan,actions,iocs,alerts,logs} = d;
+  const score = state.threat_score||0;
+  const mode  = state.mode||'normal';
+  const blocked = new Set(state.blocked_ips||[]);
+
+  // Footer
+  document.getElementById('footer-time').textContent = new Date().toTimeString().slice(0,8);
+  document.getElementById('footer-events').textContent = `${events.length} events · ${messages.length} msgs`;
+
+  // ── Rotation mode banner
+  const rotBanner = document.getElementById('rotation-banner');
+  const rotCountdown = document.getElementById('rot-countdown');
+  if(state.rotation_mode){
+    rotBanner.classList.add('active');
+    rotCountdown.textContent = Math.ceil(state.rotation_mode_secs_left||0);
+  } else {
+    rotBanner.classList.remove('active');
+  }
+
+  // ── Score history
+  scoreHistory.push(score);
+  if(scoreHistory.length > 80) scoreHistory.shift();
+
+  const tab = document.querySelector('.nav-tab.active')?.dataset.tab || 'ops';
+
+  if(tab==='ops')    renderOps(d,score,mode,blocked);
+  if(tab==='agents') renderAgents(d,blocked);
+  if(tab==='intel')  renderIntel(intel,blocked);
+  if(tab==='endpoints') renderEndpoints(d,scan);
+}
+
+// ── OPS ────────────────────────────────────────────────────────────────────────
+function renderOps(d,score,mode,blocked){
+  const {state,events,sessions,messages,actions,iocs,alerts} = d;
+
+  // KPIs
+  const sc = score>=55?'danger':score>=25?'warn':'safe';
+  el('k-score').innerHTML = `${score.toFixed(1)}<span style="font-size:.9rem;color:#3D4E62">/100</span>`;
+  el('k-score').className = `kpi-val ${sc}`;
+  el('k-mode').innerHTML = modeHtml(mode);
+  el('k-reqs').textContent = state.total_requests||0;
+  const tw = state.total_time_wasted||0;
+  el('k-time').textContent = tw<120?`${tw.toFixed(0)}s`:`${(tw/60).toFixed(1)}m`;
+  el('k-time').className = tw>60?'kpi-val warn':'kpi-val safe';
+  const nAuto = actions.filter(a=>['block_ip','escalate_tarpit','set_mode','adjust_threshold'].includes(a.tool)).length;
+  el('k-actions').textContent = nAuto;
+  el('k-ioc-alert').textContent = `${iocs.length} IOCs · ${alerts.length} alerts`;
+  el('k-blocked').textContent = blocked.size;
+  el('k-blocked').className = blocked.size?'kpi-val danger':'kpi-val safe';
+  el('k-sessions').textContent = `${sessions.length} tarpit`;
+
+  // Gauge
+  drawGauge(score);
+  updateSpark();
+
+  // Narrative
+  const narr = state.attack_narrative||'';
+  el('narrative').textContent = narr && !narr.toLowerCase().includes('nominal')
+    ? narr : 'SYSTEM NOMINAL — AGENTS STANDING BY';
+
+  // Agent feed
+  el('msg-count').textContent = `${messages.length} msgs`;
+  if(messages.length){
+    el('agent-feed').innerHTML = messages.slice(0,20).map(m=>{
+      const agent = m.agent||''; const name = AGENT_NAMES[agent]||agent.toUpperCase();
+      const dec = m.decision||'';
+      return `<div class="ag ${agent}">
+        <span class="ag-name ${agent}">${name}</span>
+        <span style="color:#BEC8D6;font-size:.68rem">${esc(m.message||'')}${dec?`<span class="dec ${dec}">${dec}</span>`:''}</span>
+        <span class="ag-ts">${m.timestamp||''}</span>
+      </div>`;
+    }).join('');
+  } else {
+    el('agent-feed').innerHTML = '<div class="empty-state">AGENTS STANDING BY</div>';
+  }
+
+  // Events
+  const evRows = events.slice(0,12).map(ev=>{
+    const flg = ev.flagged?'flagged':'';
+    const ack = ev.acknowledged?'acked':'';
+    const ip = ev.ip||'';
+    const isRotation = ev.event_type === 'ROTATION_BLOCK';
+    const typeColor = isRotation ? '#A259FF' : '#3D8EF0';
+    return `<div class="ev-row ${flg} ${ack}" ${isRotation?'style="background:rgba(162,89,255,.07);border-left:2px solid #A259FF;"':''}>
+      <span style="color:#3D4E62">${ev.timestamp||''}</span>
+      <span class="sev-${ev.severity||'low'}">${(ev.severity||'').toUpperCase()}</span>
+      <span style="color:${typeColor};font-weight:${isRotation?'bold':'normal'}">${esc(ev.event_type||'')}</span>
+      <span>${esc((ev.description||'').slice(0,55))}</span>
+      <div class="ev-acts">${!ack?`
+        ${!flg?`<button class="mini-btn" onclick="api('/admin/flag/event/${ev.id}','POST')">⚑</button>`:''}
+        <button class="mini-btn" onclick="api('/admin/acknowledge/event/${ev.id}','POST')">✓</button>
+        ${ip&&!blocked.has(ip)?`<button class="mini-btn red" onclick="api('/admin/block/${ip}','POST')">⊘</button>`:''}
+      `:'—'}</div>
+    </div>`;
+  }).join('');
+  el('event-list').innerHTML = evRows || '<div class="empty-state">NO EVENTS</div>';
+
+  // Tarpit
+  el('tp-count').textContent = `${sessions.length} sessions`;
+  el('tarpit-list').innerHTML = sessions.map(s=>{
+    const blk = blocked.has(s.ip);
+    const tw = s.time_wasted_seconds||0;
+    const twf = tw<120?`${tw.toFixed(0)}s`:`${(tw/60).toFixed(1)}m`;
+    return `<div class="tp-row ${blk?'blocked':''}">
+      <span><span class="dot-indicator ${blk?'blocked':s.flagged?'flagged':'on'}"></span></span>
+      <span style="color:#E8A020;font-family:var(--mono)">${s.ip}</span>
+      <span>${s.attacker_name||''}</span>
+      <span>${s.requests_count||0}</span>
+      <span style="color:#E53E4A">${(s.fake_data_served_mb||0).toFixed(2)}</span>
+      <span style="color:#E8A020">${twf}</span>
+      <div class="ev-acts">
+        ${blk
+          ? `<button class="mini-btn" onclick="api('/admin/unblock/${s.ip}','POST')">↺ Unblock</button>`
+          : `${!s.flagged?`<button class="mini-btn" onclick="api('/admin/flag/session/${s.ip}','POST')">⚑</button>`:''}
+             <button class="mini-btn red" onclick="api('/admin/block/${s.ip}','POST')">⊘ BLOCK</button>`
+        }
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty-state">NO ACTIVE SESSIONS</div>';
+}
+
+// ── AGENTS ─────────────────────────────────────────────────────────────────────
+function renderAgents(d,blocked){
+  const {messages,actions,iocs,alerts,state} = d;
+  const thresholds = state.thresholds||{elevated:25,deception:55,critical:80};
+
+  // Agent cards
+  const agents = ['detection','strategy','deception','analyst'];
+  const agDesc = {
+    detection:'Detects attack patterns, fingerprints IPs, logs IOCs',
+    strategy:'Commands defensive posture, adjusts thresholds and modes',
+    deception:'Crafts deception strategy, escalates to tarpit',
+    analyst:'Synthesises situation, writes narratives, sends alerts'
+  };
+  const lastMsg={};
+  [...messages].reverse().forEach(m=>{ if(!lastMsg[m.agent]) lastMsg[m.agent]=m; });
+  const actCounts={};
+  actions.forEach(a=>{ actCounts[a.agent]=(actCounts[a.agent]||0)+1; });
+
+  el('agent-cards').innerHTML = agents.map(ag=>{
+    const lm = lastMsg[ag];
+    return `<div class="agent-card ${ag}">
+      <div class="ac-name ${ag}">${['🔍','🧠','🎭','🔮'][agents.indexOf(ag)]} ${AGENT_NAMES[ag]}</div>
+      <div class="ac-desc">${agDesc[ag]}</div>
+      <div class="ac-count">ACTIONS: <b style="color:${AGENT_COLORS[ag]};font-size:.85rem">${actCounts[ag]||0}</b></div>
+      ${lm?`<div class="ac-last ${ag}">${esc(lm.message||'')}</div>`:''}
+    </div>`;
+  }).join('');
+
+  // Action log
+  el('act-count').textContent = `${actions.length} actions`;
+  el('action-log').innerHTML = actions.slice(0,30).map(a=>{
+    const name = AGENT_NAMES[a.agent]||a.agent;
+    const color = AGENT_COLORS[a.agent]||'#6B7A8D';
+    const tool = a.tool||'';
+    const args = Object.entries(a.args||{}).map(([k,v])=>`${k}=${v}`).join(' ');
+    return `<div class="act-row">
+      <span style="color:#3D4E62">${a.timestamp||''}</span>
+      <span style="color:${color};font-family:var(--mono);font-size:.65rem">${name}</span>
+      <span class="tool-lbl ${tool}">${tool}</span>
+      <span>${esc((a.result||'').slice(0,60))}${args?`<br><span style="color:#3D4E62;font-size:.6rem">↳ ${esc(args)}</span>`:''}</span>
+    </div>`;
+  }).join('') || '<div class="empty-state">NO AGENT ACTIONS YET</div>';
+
+  // IOC list
+  el('ioc-count').textContent = `${iocs.length} indicators`;
+  el('ioc-list').innerHTML = [...iocs].reverse().slice(0,20).map(ioc=>{
+    const cls = `ioc-${ioc.type}`;
+    return `<div class="ioc-row">
+      <span style="color:#3D4E62">${ioc.timestamp||''}</span>
+      <span style="color:#00C4E0">${ioc.type||''}</span>
+      <span class="${cls}">${esc(ioc.ioc||'')}</span>
+      <span style="color:#3D4E62">${ioc.source||''}</span>
+    </div>`;
+  }).join('') || '<div class="empty-state">NO IOCs LOGGED</div>';
+
+  // Alerts
+  el('alert-count').textContent = alerts.length;
+  el('alert-list').innerHTML = alerts.slice(0,8).map(al=>`
+    <div class="alert-row ${al.level||'info'}">
+      <div style="flex:1"><div style="font-weight:600;color:#BEC8D6">${esc(al.message||'')}</div></div>
+      <div class="alert-ts">${al.timestamp||''}</div>
+    </div>`).join('') || '<div class="empty-state">NO ALERTS</div>';
+
+  // Thresholds
+  el('thr-grid').innerHTML = ['elevated','deception','critical'].map(k=>{
+    const val = thresholds[k]||0;
+    return `<div class="thr-cell">
+      <div class="thr-name ${k}">${k==='elevated'?'🟡':k==='deception'?'🔴':'🚨'} ${k.toUpperCase()}</div>
+      <div class="thr-val ${k}">${val.toFixed(0)}</div>
+      <input type="range" min="0" max="99" value="${val}" id="thr-${k}"
+        oninput="document.querySelector('.thr-val.${k}').textContent=this.value"
+        onchange="setThreshold('${k}',this.value)">
+      <div style="font-family:var(--mono);font-size:.58rem;color:#3D4E62">
+        Score at which ${k} mode activates
+      </div>
+    </div>`;
+  }).join('');
+
+  // ── RL Stats (fetched async, cached)
+  renderRLStats();
+}
+
+let _rlCache = null;
+let _rlLastFetch = 0;
+async function renderRLStats(){
+  const now = Date.now();
+  if(now - _rlLastFetch > 4000){
+    _rlLastFetch = now;
+    try{
+      const r = await fetch(`${API}/monitor/rl`);
+      if(r.ok) _rlCache = await r.json();
+    } catch(_){}
+  }
+  if(!_rlCache) return;
+  const agMap = {detection:'rl-sentinel',strategy:'rl-archon',deception:'rl-mirage',analyst:'rl-oracle'};
+  const agLabel = {detection:'🔍 SENTINEL RL',strategy:'🧠 ARCHON RL',deception:'🎭 MIRAGE RL',analyst:'🔮 ORACLE RL'};
+  const agColor = {detection:'#3D8EF0',strategy:'#E8A020',deception:'#E53E4A',analyst:'#27C55A'};
+  for(const [ag, elId] of Object.entries(agMap)){
+    const s = _rlCache.agents?.[ag];
+    const el2 = document.getElementById(elId);
+    if(!el2||!s) continue;
+    const qItems = Object.entries(s.q_values||{}).sort((a,b)=>b[1]-a[1]).slice(0,5)
+      .map(([dec,val])=>{
+        const cls = val>1?'rl-q-pos':val<-1?'rl-q-neg':'rl-q-neu';
+        return `<span class="rl-q-item ${cls}">${dec} ${val>0?'+':''}${val}</span>`;
+      }).join('');
+    el2.innerHTML = `
+      <div class="rl-card-hdr" style="color:${agColor[ag]}">${agLabel[ag]}</div>
+      <div style="font-family:var(--mono);font-size:.58rem;color:#6B7A8D">
+        ${s.total_experiences} exp · avg reward <b style="color:${s.avg_reward>=0?'#27C55A':'#E53E4A'}">${s.avg_reward>=0?'+':''}${s.avg_reward}</b>
+        ${s.best_decision?`· best: <b style="color:#27C55A">${s.best_decision}</b>`:''}
+      </div>
+      <div class="rl-q">${qItems||'<span style="font-family:var(--mono);font-size:.58rem;color:#3D4E62">learning...</span>'}</div>`;
+  }
+  // Show LLM error if any
+  if(_rlCache.llm_last_error){
+    const errDiv = document.getElementById('rl-sentinel');
+    if(errDiv) errDiv.style.borderLeft = '2px solid #E53E4A';
+  }
+}
+function renderIntel(intel,blocked){
+  if(!intel.length){
+    el('intel-grid').innerHTML='<div class="empty-state" style="grid-column:1/-1;padding:60px">NO ATTACKER INTEL YET</div>';
+    return;
+  }
+  el('intel-grid').innerHTML = intel.map(att=>{
+    const blk = blocked.has(att.ip);
+    const tags = (att.threat_types||[]).map(t=>`<span class="ip-tag">${t}</span>`).join('');
+    return `<div class="ip-card ${blk?'blocked':''}">
+      <div class="ip-top">
+        <span class="ip-addr">${att.ip}</span>
+        <span class="ip-risk">${att.risk_label||'unknown'}</span>
+      </div>
+      <div class="ip-meta-row">
+        <span>REQS <b style="color:#BEC8D6">${att.total_requests||0}</b></span>
+        ${att.hostname?`<span>HOST <b style="color:#BEC8D6">${att.hostname}</b></span>`:''}
+        ${att.tool_fingerprint?`<span>TOOL <b style="color:#E8A020">${att.tool_fingerprint}</b></span>`:''}
+      </div>
+      <div class="ip-tags">${tags}</div>
+      ${att.llm_profile?`<div class="ip-profile">${esc(att.llm_profile)}</div>`:''}
+      <div class="ip-actions">
+        ${blk
+          ? `<button class="btn" onclick="api('/admin/unblock/${att.ip}','POST')">↺ Unblock</button>`
+          : `<button class="btn danger" onclick="api('/admin/block/${att.ip}','POST')">⊘ BLOCK ${att.ip}</button>`
+        }
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── ENDPOINTS ─────────────────────────────────────────────────────────────────
+function renderEndpoints(d,scan){
+  const {discovered,bait_eps} = d;
+
+  // Scan banner
+  const sb = el('scan-banner');
+  if(scan.status==='scanning'){
+    sb.style.display='block';
+    const ph = {openapi:'OpenAPI spec',html:'HTML crawl',js:'JS mining',robots:'robots.txt',probe:'Path probing',done:'Finalising'};
+    el('scan-phase').innerHTML = `<b style="color:#00C4E0">SCANNING ${scan.target_url||''}</b> — ${ph[scan.phase]||scan.phase||''} — <b>${scan.endpoints_found||0}</b> found`;
+  } else {
+    sb.style.display='none';
+  }
+
+  const nAtk = discovered.filter(e=>e.status==='under_attack').length;
+  const nPrb = discovered.filter(e=>e.status==='probed').length;
+  const nBatk = bait_eps.filter(e=>e.status==='under_attack').length;
+  el('epk-disc').textContent = discovered.length;
+  el('epk-atk').textContent = nAtk; el('epk-atk').className = nAtk?'kpi-val danger':'kpi-val safe';
+  el('epk-prb').textContent = nPrb; el('epk-prb').className = nPrb?'kpi-val warn':'kpi-val safe';
+  el('epk-bait').textContent = nBatk; el('epk-bait').className = nBatk?'kpi-val danger':'kpi-val safe';
+
+  const orderD = {under_attack:0,probed:1,active:2,discovered:3};
+  const orderB = {under_attack:0,probed:1,clean:2};
+
+  const epCard = (ep,isBait) => {
+    const status = ep.status||'clean';
+    const hits = ep.hit_count||0;
+    const thr = ep.threat_hits||0;
+    return `<div class="ep ${isBait?'':status}">
+      <div class="ep-sdot ${status}"></div>
+      <div class="ep-path"><span class="ep-method ${ep.method||'GET'}">${ep.method||'GET'}</span>${esc(ep.path||'')}</div>
+      <div class="ep-meta">${hits} hits${thr?` · <span style="color:#E53E4A">⚠ ${thr} threats</span>`:''}
+        ${!isBait&&ep.source?`<span class="ep-src">${SOURCE_LABELS[ep.source]||ep.source}</span>`:''}
+      </div>
+      ${ep.description?`<div style="font-family:var(--body);font-size:.65rem;color:#3D4E62;font-style:italic">${esc(ep.description)}</div>`:''}
+      ${hits&&ep.last_ip?`<div class="ep-meta">last: ${ep.last_ip} @ ${ep.last_hit||''}</div>`:''}
+    </div>`;
+  };
+
+  const sortedD = [...discovered].sort((a,b)=>(orderD[a.status]||3)-(orderD[b.status]||3));
+  el('ep-disc-list').innerHTML = sortedD.length
+    ? sortedD.map(e=>epCard(e,false)).join('')
+    : '<div class="empty-state">No endpoints discovered yet</div>';
+
+  const sortedB = [...bait_eps].sort((a,b)=>(orderB[a.status]||2)-(orderB[b.status]||2));
+  el('ep-bait-list').innerHTML = sortedB.map(e=>epCard(e,true)).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GAUGE (Canvas — no external lib needed)
+// ═══════════════════════════════════════════════════════════════════════════════
+let _gaugeVal = 0;
+function drawGauge(score){
+  const canvas = document.getElementById('gauge-canvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const cx=W/2, cy=H-20, r=120;
+  const startA = Math.PI, endA = 2*Math.PI;
+  ctx.clearRect(0,0,W,H);
+
+  // Track
+  ctx.beginPath(); ctx.arc(cx,cy,r,startA,endA);
+  ctx.strokeStyle='#1C2535'; ctx.lineWidth=18; ctx.lineCap='round'; ctx.stroke();
+
+  // Colour zones
+  const zones=[{from:0,to:25,c:'rgba(39,197,90,.6)'},{from:25,to:55,c:'rgba(232,160,32,.7)'},{from:55,to:100,c:'rgba(229,62,74,.8)'}];
+  zones.forEach(z=>{
+    const a0=startA+(z.from/100)*Math.PI, a1=startA+(z.to/100)*Math.PI;
+    ctx.beginPath(); ctx.arc(cx,cy,r,a0,a1);
+    ctx.strokeStyle=z.c; ctx.lineWidth=18; ctx.lineCap='butt'; ctx.stroke();
+  });
+
+  // Value arc
+  _gaugeVal += (score - _gaugeVal) * 0.12;
+  const color = _gaugeVal>=55?'#E53E4A':_gaugeVal>=25?'#E8A020':'#27C55A';
+  ctx.beginPath(); ctx.arc(cx,cy,r,startA,startA+(_gaugeVal/100)*Math.PI);
+  ctx.strokeStyle=color; ctx.lineWidth=18; ctx.lineCap='round'; ctx.stroke();
+
+  // Needle
+  const ang = Math.PI + (_gaugeVal/100)*Math.PI;
+  const nx = cx + (r-2)*Math.cos(ang), ny = cy + (r-2)*Math.sin(ang);
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(nx,ny);
+  ctx.strokeStyle='#BEC8D6'; ctx.lineWidth=2; ctx.lineCap='round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,5,0,2*Math.PI);
+  ctx.fillStyle='#BEC8D6'; ctx.fill();
+
+  // Score text
+  const gs = el('gauge-score');
+  gs.textContent = score.toFixed(1);
+  gs.style.color = color;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SPARKLINE (Chart.js)
+// ═══════════════════════════════════════════════════════════════════════════════
+let sparkChart = null;
+function updateSpark(){
+  const canvas = document.getElementById('spark-canvas');
+  if(!canvas) return;
+  const last = scoreHistory[scoreHistory.length-1]||0;
+  const color = last>=55?'#E53E4A':last>=25?'#E8A020':'#27C55A';
+  if(!sparkChart){
+    sparkChart = new Chart(canvas,{
+      type:'line',
+      data:{labels:scoreHistory.map((_,i)=>i),datasets:[{data:[...scoreHistory],
+        borderColor:color,borderWidth:1.5,fill:true,
+        backgroundColor:last>=55?'rgba(229,62,74,.07)':last>=25?'rgba(232,160,32,.07)':'rgba(39,197,90,.06)',
+        tension:.3,pointRadius:0}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:0},
+        plugins:{legend:{display:false},tooltip:{enabled:false}},
+        scales:{x:{display:false},y:{display:false,min:0,max:100}}}
+    });
+  } else {
+    sparkChart.data.datasets[0].data = [...scoreHistory];
+    sparkChart.data.datasets[0].borderColor = color;
+    sparkChart.data.datasets[0].backgroundColor = last>=55?'rgba(229,62,74,.07)':last>=25?'rgba(232,160,32,.07)':'rgba(39,197,90,.06)';
+    sparkChart.update('none');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════════════════════
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function modeHtml(mode){
+  const icon = MODE_ICONS[mode]||'⚪';
+  return `<span class="mode ${mode}">${icon} ${mode.toUpperCase()}</span>`;
+}
+async function api(path,method='POST',body=null){
+  const opts={method,headers:{'Content-Type':'application/json'}};
+  if(body) opts.body=JSON.stringify(body);
+  await fetch(`${API}${path}`,opts);
+}
+async function setThreshold(k,v){
+  await api('/admin/set_threshold','POST',{threshold:k,value:parseFloat(v)});
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// API TESTER
+// ═══════════════════════════════════════════════════════════════════════════════
+const AT_PRESETS = [
+  { group: '🔵 BAIT ENDPOINTS' },
+  { method:'GET',  path:'/',                     label:'Root',               desc:'Homepage — triggers detection' },
+  { method:'POST', path:'/api/auth/login',        label:'Login — SQL Inject', desc:'Pre-loaded SQLi payload', body:'{"username":"admin\'--","password":"x"}', ip:'185.220.101.47', ua:'sqlmap/1.7.8' },
+  { method:'GET',  path:'/api/users',             label:'User List',          desc:'Fake dump in deception mode' },
+  { method:'GET',  path:'/api/admin/dashboard',   label:'Admin Dashboard',    desc:'Honeypot admin panel' },
+  { method:'GET',  path:'/admin',                 label:'/admin' },
+  { method:'GET',  path:'/internal-admin',        label:'/internal-admin',    desc:'High-value bait' },
+  { method:'GET',  path:'/.env',                  label:'/.env',              desc:'Serves fake secrets in deception', ip:'45.142.212.100' },
+  { method:'GET',  path:'/config',                label:'/config' },
+  { method:'GET',  path:'/backup',                label:'/backup' },
+  { method:'GET',  path:'/api/db/dump',           label:'DB Dump',            desc:'Fake database dump in deception' },
+  { method:'POST', path:'/api/search',            label:'Search — XSS',       desc:'XSS payload test', body:'{"q":"<script>alert(1)<\\/script>"}', ip:'31.184.198.23' },
+  { method:'GET',  path:'/.git/config',           label:'/.git/config',       desc:'Recon probe' },
+  { method:'GET',  path:'/phpmyadmin',            label:'/phpmyadmin',        ua:'Nikto/2.1.6' },
+  { method:'GET',  path:'/wp-admin',              label:'/wp-admin' },
+  { method:'GET',  path:'/robots.txt',            label:'/robots.txt' },
+  { method:'GET',  path:'/shell',                 label:'/shell' },
+  { method:'GET',  path:'/server-status',         label:'/server-status',     ua:'Nikto/2.1.6' },
+
+  { group: '📊 MONITOR' },
+  { method:'GET',  path:'/monitor/state',         label:'System State',       desc:'Full snapshot' },
+  { method:'GET',  path:'/monitor/events',        label:'Security Events',    desc:'Last 100 events' },
+  { method:'GET',  path:'/monitor/sessions',      label:'Tarpit Sessions' },
+  { method:'GET',  path:'/monitor/messages',      label:'Agent Messages' },
+  { method:'GET',  path:'/monitor/logs',          label:'Request Logs' },
+  { method:'GET',  path:'/monitor/intel',         label:'Attacker Intel' },
+  { method:'GET',  path:'/monitor/bait_endpoints',label:'Bait Endpoints' },
+  { method:'GET',  path:'/monitor/actions',       label:'Agent Action Log' },
+  { method:'GET',  path:'/monitor/iocs',          label:'IOC List' },
+  { method:'GET',  path:'/monitor/alerts',        label:'Agent Alerts' },
+  { method:'GET',  path:'/monitor/thresholds',    label:'Thresholds' },
+
+  { group: '⚙ ADMIN ACTIONS' },
+  { method:'POST', path:'/admin/scan',            label:'Trigger Scan',       desc:'Scan a target site', body:'{"target_url":"https://example.com"}' },
+  { method:'POST', path:'/admin/set_threshold',   label:'Set Threshold',      desc:'Adjust scoring threshold', body:'{"threshold":"deception","value":45}' },
+  { method:'POST', path:'/monitor/reset',         label:'⚠ Reset All State',  desc:'Clears everything' },
+
+  { group: '💉 SQL INJECTION ATTACKS' },
+  { method:'POST', path:'/api/auth/login', label:'OR bypass',        body:'{"username":"admin\' OR \'1\'=\'1","password":"x"}',                            ip:'185.220.101.47', ua:'sqlmap/1.7.8' },
+  { method:'POST', path:'/api/auth/login', label:'UNION dump',       body:'{"username":"\' UNION SELECT username,password,NULL FROM users--","password":"x"}',ip:'185.220.101.47', ua:'sqlmap/1.7.8' },
+  { method:'POST', path:'/api/auth/login', label:'Stacked query',    body:'{"username":"admin\'; DROP TABLE users;--","password":"x"}',                    ip:'185.220.101.47', ua:'sqlmap/1.7.8' },
+  { method:'POST', path:'/api/auth/login', label:'Time-based blind', body:'{"username":"admin\' AND SLEEP(5)--","password":"x"}',                         ip:'45.142.212.100', ua:'sqlmap/1.7.8' },
+
+  { group: '🔍 RECON SWEEP' },
+  { method:'GET',  path:'/api/v1/users',          label:'/api/v1/users',      ip:'194.165.16.5', ua:'GoBuster/3.6' },
+  { method:'GET',  path:'/api/v2/admin',          label:'/api/v2/admin',      ip:'194.165.16.5', ua:'GoBuster/3.6' },
+  { method:'GET',  path:'/console',               label:'/console',           ip:'194.165.16.5', ua:'python-requests/2.31.0' },
+  { method:'GET',  path:'/actuator/health',       label:'/actuator/health',   ip:'194.165.16.5', ua:'python-requests/2.31.0' },
+  { method:'GET',  path:'/debug',                 label:'/debug',             ip:'194.165.16.5' },
+];
+
+let _atLastResponse = '';
+
+function atBuildPresets(){
+  const container = document.getElementById('preset-list');
+  if(!container) return;
+  container.innerHTML = AT_PRESETS.map(p => {
+    if(p.group) return `<div class="preset-group-hdr">${p.group}</div>`;
+    const encBody = p.body ? encodeURIComponent(p.body) : '';
+    return `<button class="preset-btn" onclick="atLoadPreset(this)"
+        data-method="${p.method||'GET'}"
+        data-path="${p.path||'/'}"
+        data-ip="${p.ip||''}"
+        data-ua="${p.ua||''}"
+        data-body="${encBody}">
+      <span class="preset-method ${p.method||'GET'}">${p.method||'GET'}</span>
+      <span style="min-width:0">
+        <span class="preset-label">${esc(p.label||p.path)}</span>
+        ${p.desc?`<span class="preset-desc">${esc(p.desc)}</span>`:''}
+      </span>
+    </button>`;
+  }).join('');
+}
+
+function atLoadPreset(btn){
+  document.getElementById('at-method').value = btn.dataset.method || 'GET';
+  document.getElementById('at-url').value    = btn.dataset.path   || '/';
+  document.getElementById('at-ip').value     = btn.dataset.ip     || '';
+  document.getElementById('at-ua').value     = btn.dataset.ua     || '';
+  const body = btn.dataset.body ? decodeURIComponent(btn.dataset.body) : '';
+  document.getElementById('at-body').value   = body;
+  document.querySelectorAll('.preset-btn').forEach(b=>{ b.style.background=''; b.style.borderColor='transparent'; });
+  btn.style.background   = 'var(--c4)';
+  btn.style.borderColor  = 'var(--bhi)';
+}
+
+function atFormatBody(){
+  const ta = document.getElementById('at-body');
+  try { ta.value = JSON.stringify(JSON.parse(ta.value), null, 2); } catch(_){}
+}
+
+function atSyntaxHighlight(json){
+  try{
+    return JSON.stringify(JSON.parse(json), null, 2)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+\.?\d*([eE][+-]?\d+)?)/g, m => {
+        if(/^"/.test(m)){
+          if(/:$/.test(m)) return `<span class="at-key">${m}</span>`;
+          return `<span class="at-str">${m}</span>`;
+        }
+        if(/true|false/.test(m)) return `<span class="at-bool">${m}</span>`;
+        if(/null/.test(m)) return `<span class="at-null">${m}</span>`;
+        return `<span class="at-num">${m}</span>`;
+      });
+  } catch(_){ return json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+}
+
+async function atSend(){
+  const method  = document.getElementById('at-method').value;
+  const rawUrl  = document.getElementById('at-url').value.trim();
+  const ip      = document.getElementById('at-ip').value.trim();
+  const ua      = document.getElementById('at-ua').value.trim();
+  const bodyStr = document.getElementById('at-body').value.trim();
+  const btn     = document.getElementById('at-send-btn');
+  const resp    = document.getElementById('at-response');
+
+  if(!rawUrl){ resp.innerHTML = '<span style="color:#E53E4A">// Enter a path or URL first.</span>'; return; }
+  const fullUrl = rawUrl.startsWith('http') ? rawUrl : `${API}${rawUrl.startsWith('/')?rawUrl:'/'+rawUrl}`;
+
+  btn.textContent = '⏳ SENDING…'; btn.disabled = true;
+  resp.innerHTML = '<span style="color:#3D4E62">// Waiting for response…</span>';
+
+  const headers = {'Content-Type':'application/json'};
+  if(ip) headers['X-Simulated-IP'] = ip;
+  if(ua) headers['User-Agent']      = ua;
+
+  const opts = {method, headers};
+  if(bodyStr && method !== 'GET') opts.body = bodyStr;
+
+  const t0 = performance.now();
+  try{
+    const r = await fetch(fullUrl, opts);
+    const ms = (performance.now()-t0).toFixed(0);
+    const rawText = await r.text();
+
+    const badge = document.getElementById('at-status-badge');
+    badge.style.display    = 'inline';
+    badge.textContent      = `${r.status} ${r.statusText}`;
+    badge.style.background = r.ok ? 'rgba(39,197,90,.15)' : 'rgba(229,62,74,.15)';
+    badge.style.color      = r.ok ? '#27C55A' : '#E53E4A';
+    document.getElementById('at-timing').textContent = `${ms}ms`;
+
+    let highlighted;
+    try{ JSON.parse(rawText); highlighted = atSyntaxHighlight(rawText); }
+    catch(_){ highlighted = rawText.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    _atLastResponse = rawText;
+
+    const hdrs = [...r.headers.entries()].map(([k,v])=>
+      `<span style="color:#3D4E62">${k}:</span> <span style="color:#6B7A8D">${v}</span>`).join('\n');
+    resp.innerHTML = `<div style="color:#3D4E62;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">// ${method} ${fullUrl}\n${hdrs}</div>${highlighted}`;
+  } catch(e){
+    const badge = document.getElementById('at-status-badge');
+    badge.style.display='inline'; badge.textContent='NETWORK ERROR';
+    badge.style.background='rgba(229,62,74,.15)'; badge.style.color='#E53E4A';
+    resp.innerHTML = `<span style="color:#E53E4A">// Request failed: ${esc(e.message)}\n// Is the API running at ${API}?</span>`;
+  }
+  btn.textContent = '▶ SEND'; btn.disabled = false;
+}
+
+function atCopyResponse(){
+  if(_atLastResponse) navigator.clipboard.writeText(_atLastResponse).catch(()=>{});
+}
+function atClearResponse(){
+  document.getElementById('at-response').innerHTML='<span style="color:#3D4E62">// Hit SEND to fire a request. Responses appear here.</span>';
+  document.getElementById('at-status-badge').style.display='none';
+  document.getElementById('at-timing').textContent='';
+  _atLastResponse='';
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  atBuildPresets();
+  const ta = document.getElementById('at-body');
+  if(ta) ta.addEventListener('keydown', e=>{ if(e.ctrlKey&&e.key==='Enter') atSend(); });
+  const ui = document.getElementById('at-url');
+  if(ui) ui.addEventListener('keydown', e=>{ if(e.key==='Enter') atSend(); });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+faker
+streamlit>=1.37
+requests
+plotly
+pandas
+python-multipart
